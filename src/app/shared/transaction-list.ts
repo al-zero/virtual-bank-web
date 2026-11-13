@@ -68,6 +68,8 @@ export class TransactionList {
   protected title(t: Transaction): string {
     if (t.type === 'FUNDING') return 'Test funding';
     if (t.type === 'PAYIN') return `Top up · ${t.counterpartyName}`;
+    if (t.type === 'PAYOUT') return t.description ?? 'Withdrawal';
+    if (t.type === 'PAYOUT_RETURNED') return 'Withdrawal returned';
     return t.direction === 'CREDIT' ? `From ${t.counterpartyName}` : `To ${t.counterpartyName}`;
   }
 }

@@ -71,6 +71,8 @@ const FRIENDLY: Record<string, (e: ApiError) => string> = {
   RAIL_UNAVAILABLE: () => "The payment provider isn't responding. Please try again shortly.",
   RAIL_NOT_AVAILABLE: () => 'That payment method is not available right now.',
   OPERATOR_ONLY: () => 'Only bank operators can see this page.',
+  INVALID_DESTINATION: (e) => e.message,
+  RAIL_NO_PAYOUT: (e) => e.message,
 };
 
 function minutes(e: ApiError): string {

@@ -58,7 +58,7 @@ export interface AccountDetails extends Account {
 export interface Transaction {
   reference: string;
   /** PAYIN is a top-up through a payment rail; counterpartyName is the rail, e.g. "PayPal". */
-  type: 'TRANSFER' | 'FUNDING' | 'PAYIN';
+  type: 'TRANSFER' | 'FUNDING' | 'PAYIN' | 'PAYOUT' | 'PAYOUT_RETURNED';
   direction: 'DEBIT' | 'CREDIT';
   /** Always positive; `direction` says which way it went. */
   amount: number;
@@ -110,8 +110,10 @@ export interface Rail {
   canPayIn: boolean;
   canPayOut: boolean;
   currencies: string[];
-  /** Moves no real money (local development). */
+  /** Moves no real money (local development, or a labelled simulated payout). */
   simulated: boolean;
+  /** What a withdrawal asks for: a PayPal EMAIL, or free TEXT. Null when the rail cannot pay out. */
+  payoutDestination: 'EMAIL' | 'TEXT' | null;
 }
 
 export type TopUpStatus = 'CREATED' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
@@ -159,4 +161,22 @@ export interface RailAccount {
   ledger: { currency: string; expected: number; reported: number | null; difference: number | null; asOf: string | null; expectedNow: number }[];
   openTopUps: number;
   warnings: string[];
+}
+
+/** A withdrawal. CREATED: the money is held and the rail is still sending it; FAILED: it came back to the account. */
+export interface Withdrawal {
+  id: string;
+  rail: string;
+  railName: string;
+  simulated: boolean;
+  status: TopUpStatus;
+  amount: number;
+  currency: string;
+  accountNumber: string;
+  destination: string;
+  /** The provider's own word, e.g. UNCLAIMED (sent; the recipient has not accepted it yet). */
+  providerStatus: string | null;
+  reference: string | null;
+  failureReason: string | null;
+  createdAt: string;
 }

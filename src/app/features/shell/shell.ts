@@ -144,9 +144,13 @@ export class Shell {
   ];
 
   /** Operators also get their views in the sidebar (not in the phone tab bar, which has no room). */
-  protected readonly sideNav = computed<NavItem[]>(() =>
-    this.auth.user()?.operator ? [...this.nav, { path: '/operations/paypal', label: 'PayPal account', icon: 'shield' }] : this.nav,
-  );
+  protected readonly sideNav = computed<NavItem[]>(() => {
+    // Withdraw sits next to Add money in the sidebar; the phone tab bar has no room, so it is on the dashboard there.
+    const items = [...this.nav];
+    items.splice(3, 0, { path: '/withdraw', label: 'Withdraw', icon: 'up' });
+    if (this.auth.user()?.operator) items.push({ path: '/operations/paypal', label: 'PayPal account', icon: 'shield' });
+    return items;
+  });
 
   protected readonly userInitials = computed(() => initials(this.auth.user()?.fullName));
 

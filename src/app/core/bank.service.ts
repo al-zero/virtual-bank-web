@@ -10,6 +10,7 @@ import {
   Recipient,
   SecurityEvent,
   TopUp,
+  Withdrawal,
   TransactionPage,
   TransferRequest,
   TransferResult,
@@ -51,6 +52,19 @@ export class BankService {
     return this.http.post<TransferResult>(`${API}/transfers`, body, {
       headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }),
     });
+  }
+
+  /** The money is taken and held at once; reuse the key when retrying so it is never sent twice. */
+  withdraw(
+    body: { accountNumber: string; amount: number; rail: string; destination: string; pin: string },
+    idempotencyKey: string,
+  ): Observable<Withdrawal> {
+    return this.http.post<Withdrawal>(`${API}/withdrawals`, body, { headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }) });
+  }
+
+  /** Asks the rail for news on a withdrawal that is still being sent. */
+  refreshWithdrawal(id: string): Observable<Withdrawal> {
+    return this.http.post<Withdrawal>(`${API}/withdrawals/${encodeURIComponent(id)}/refresh`, {});
   }
 
   /** Operators only. */

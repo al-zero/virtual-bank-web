@@ -67,7 +67,8 @@ import { TransactionList } from '../../shared/transaction-list';
         <a [routerLink]="selected() ? ['/accounts', selected()] : '/accounts'" class="action">
           <span class="action-icon"><vb-icon name="wallet" [size]="20" /></span>Account details</a>
         <a routerLink="/accounts" class="action"><span class="action-icon"><vb-icon name="plus" [size]="20" /></span>New account</a>
-        <a routerLink="/settings" class="action"><span class="action-icon"><vb-icon name="shield" [size]="20" /></span>Security</a>
+        <a routerLink="/withdraw" [queryParams]="selected() ? { account: selected() } : {}" class="action">
+          <span class="action-icon"><vb-icon name="up" [size]="20" /></span>Withdraw</a>
       </section>
 
       <div class="grid">
