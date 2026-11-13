@@ -1,0 +1,162 @@
+/** Shapes returned by the Spring Boot API (virtual-bank-api). The API is the source of truth. */
+
+export const API = '/api/v1';
+
+/** Currencies configured in the API (`app.accounts.currencies`). */
+export const SUPPORTED_CURRENCIES = ['USD', 'ZWG'] as const;
+
+export interface TokenResponse {
+  accessToken: string;
+  refreshToken: string;
+  expiresInSeconds: number;
+  tokenType: string;
+}
+
+export type UserStatus = 'PENDING' | 'ACTIVE' | 'SUSPENDED';
+export type AccountStatus = 'PENDING' | 'ACTIVE' | 'FROZEN';
+
+export interface Profile {
+  id: number;
+  fullName: string;
+  email: string;
+  mobile: string;
+  status: UserStatus;
+  tier: string;
+  emailVerified: boolean;
+  mobileVerified: boolean;
+  pinSet: boolean;
+  /** Bank operator: may open operator views such as the bank's PayPal account. */
+  operator?: boolean;
+}
+
+export interface SecurityEvent {
+  type: string;
+  ip: string | null;
+  details: string | null;
+  at: string;
+}
+
+export interface Account {
+  accountNumber: string;
+  currency: string;
+  status: AccountStatus;
+  balance: number;
+}
+
+export interface TransferLimits {
+  perTransferMax: number;
+  dailyMax: number;
+  usedToday: number;
+  remainingToday: number;
+}
+
+export interface AccountDetails extends Account {
+  createdAt: string;
+  transferLimits: TransferLimits;
+}
+
+export interface Transaction {
+  reference: string;
+  /** PAYIN is a top-up through a payment rail; counterpartyName is the rail, e.g. "PayPal". */
+  type: 'TRANSFER' | 'FUNDING' | 'PAYIN';
+  direction: 'DEBIT' | 'CREDIT';
+  /** Always positive; `direction` says which way it went. */
+  amount: number;
+  balanceAfter: number;
+  counterpartyName: string;
+  counterpartyAccount: string | null;
+  description: string | null;
+  createdAt: string;
+}
+
+export interface TransactionPage {
+  items: Transaction[];
+  page: number;
+  size: number;
+  hasMore: boolean;
+}
+
+export interface Recipient {
+  accountNumber: string;
+  currency: string;
+  holderName: string;
+}
+
+export interface TransferRequest {
+  fromAccountNumber: string;
+  toAccountNumber: string;
+  amount: number;
+  description?: string;
+  pin: string;
+}
+
+export interface TransferResult {
+  reference: string;
+  status: string;
+  currency: string;
+  amount: number;
+  fromAccountNumber: string;
+  toAccountNumber: string;
+  recipientName: string;
+  description: string | null;
+  balanceAfter: number;
+  createdAt: string;
+}
+
+/** A payment provider the API has switched on (GET /rails). */
+export interface Rail {
+  code: string;
+  name: string;
+  canPayIn: boolean;
+  canPayOut: boolean;
+  currencies: string[];
+  /** Moves no real money (local development). */
+  simulated: boolean;
+}
+
+export type TopUpStatus = 'CREATED' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
+
+export interface TopUp {
+  id: string;
+  rail: string;
+  railName: string;
+  simulated: boolean;
+  status: TopUpStatus;
+  amount: number;
+  currency: string;
+  accountNumber: string;
+  /** Where the user approves the payment; only while CREATED. */
+  approvalUrl: string | null;
+  /** Ledger reference once COMPLETED. */
+  reference: string | null;
+  failureReason: string | null;
+  createdAt: string;
+}
+
+/** Operators only: the bank's own account at a payment provider, set against our ledger. */
+export interface RailAccount {
+  rail: string;
+  name: string;
+  asOf: string;
+  days: number;
+  balances: { currency: string; primary: boolean; total: number | null; available: number | null; withheld: number | null }[];
+  transactions: {
+    id: string;
+    type: string;
+    status: string;
+    amount: number | null;
+    currency: string;
+    fee: number | null;
+    payerName: string | null;
+    payerEmail: string | null;
+    at: string | null;
+    matchedTopUp: { id: string; status: TopUpStatus; amount: number } | null;
+  }[];
+  /**
+   * Both figures are for asOf (the provider's report time): expected = our ledger then, reported = the provider then.
+   * expectedNow is the ledger today, including payments the provider has not reported yet.
+   */
+  ledger: { currency: string; expected: number; reported: number | null; difference: number | null; asOf: string | null; expectedNow: number }[];
+  openTopUps: number;
+  warnings: string[];
+}

@@ -1,0 +1,83 @@
+import { Pipe, PipeTransform } from '@angular/core';
+
+const LOCALE = 'en-US';
+
+/** "$1,250.00", or "ZWG 1,250.00" for currencies without a symbol. Display only: no maths on these values. */
+export function formatMoney(amount: number | string | null | undefined, currency: string): string {
+  const n = Number(amount ?? 0);
+  try {
+    return new Intl.NumberFormat(LOCALE, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).format(n);
+  } catch {
+    return `${currency} ${n.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+}
+
+@Pipe({ name: 'money' })
+export class MoneyPipe implements PipeTransform {
+  transform(amount: number | string | null | undefined, currency: string): string {
+    return formatMoney(amount, currency);
+  }
+}
+
+/** "1234 5678 90" — easier to read aloud and compare. */
+export function groupAccountNumber(n: string | null | undefined): string {
+  if (!n) return '';
+  return n.replace(/^(\d{4})(\d{4})(\d+)$/, '$1 $2 $3');
+}
+
+@Pipe({ name: 'acct' })
+export class AccountNumberPipe implements PipeTransform {
+  transform(n: string | null | undefined): string {
+    return groupAccountNumber(n);
+  }
+}
+
+/** Users paste either the raw token or the whole link from the email/SMS. */
+export function extractToken(input: string): string {
+  const v = input.trim();
+  const m = v.match(/[?&]token=([^&#\s]+)/);
+  return m ? decodeURIComponent(m[1]) : v;
+}
+
+/** A positive amount with at most 2 decimals, as the API requires. */
+export function parseAmount(input: string | number | null | undefined): number | null {
+  const v = String(input ?? '').replace(/[,\s]/g, '');
+  if (!/^\d+(\.\d{1,2})?$/.test(v)) return null;
+  const n = Number(v);
+  return n > 0 ? n : null;
+}
+
+export function initials(name: string | null | undefined): string {
+  const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?';
+}
+
+/** "Today", "Yesterday" or "Mon 3 Nov" — used to group transaction lists. */
+export function dayLabel(iso: string, now = new Date()): string {
+  const d = new Date(iso);
+  const startOf = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((startOf(now) - startOf(d)) / 86_400_000);
+  if (diff === 0) return 'Today';
+  if (diff === 1) return 'Yesterday';
+  return d.toLocaleDateString(LOCALE, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}),
+  });
+}
+
+/** Same rule as the API's AccountNumbers: 10 digits, the last one a Luhn check digit. Catches most typos. */
+export function isValidAccountNumber(n: string): boolean {
+  if (!/^\d{10}$/.test(n)) return false;
+  let sum = 0;
+  for (let i = 0; i < 9; i++) {
+    let d = Number(n[8 - i]);
+    if (i % 2 === 0) {
+      d *= 2;
+      if (d > 9) d -= 9;
+    }
+    sum += d;
+  }
+  return (10 - (sum % 10)) % 10 === Number(n[9]);
+}

@@ -1,0 +1,102 @@
+import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable, tap } from 'rxjs';
+import {
+  API,
+  Account,
+  AccountDetails,
+  Rail,
+  RailAccount,
+  Recipient,
+  SecurityEvent,
+  TopUp,
+  TransactionPage,
+  TransferRequest,
+  TransferResult,
+} from './models';
+
+@Injectable({ providedIn: 'root' })
+export class BankService {
+  private readonly http = inject(HttpClient);
+
+  /** Last loaded list of the user's accounts, shared by the dashboard, sidebar and send flow. */
+  private readonly _accounts = signal<Account[] | null>(null);
+  readonly accounts = this._accounts.asReadonly();
+
+  loadAccounts(): Observable<Account[]> {
+    return this.http.get<Account[]>(`${API}/accounts`).pipe(tap((a) => this._accounts.set(a)));
+  }
+
+  openAccount(currency: string): Observable<Account> {
+    return this.http.post<Account>(`${API}/accounts`, { currency }).pipe(
+      tap((a) => this._accounts.update((list) => [...(list ?? []), a])),
+    );
+  }
+
+  account(accountNumber: string): Observable<AccountDetails> {
+    return this.http.get<AccountDetails>(`${API}/accounts/${encodeURIComponent(accountNumber)}`);
+  }
+
+  transactions(accountNumber: string, page = 0, size = 20): Observable<TransactionPage> {
+    const params = new HttpParams().set('page', page).set('size', size);
+    return this.http.get<TransactionPage>(`${API}/accounts/${encodeURIComponent(accountNumber)}/transactions`, { params });
+  }
+
+  lookup(accountNumber: string): Observable<Recipient> {
+    return this.http.get<Recipient>(`${API}/accounts/lookup/${encodeURIComponent(accountNumber)}`);
+  }
+
+  /** The same idempotency key must be reused when retrying the same transfer. */
+  transfer(body: TransferRequest, idempotencyKey: string): Observable<TransferResult> {
+    return this.http.post<TransferResult>(`${API}/transfers`, body, {
+      headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }),
+    });
+  }
+
+  /** Operators only. */
+  railAccount(rail: string, days = 30): Observable<RailAccount> {
+    const params = new HttpParams().set('days', days);
+    return this.http.get<RailAccount>(`${API}/admin/rails/${encodeURIComponent(rail)}/account`, { params });
+  }
+
+  rails(): Observable<Rail[]> {
+    return this.http.get<Rail[]>(`${API}/rails`);
+  }
+
+  /** Reuse the same key when retrying, so a retry returns the first top-up instead of starting another. */
+  startTopUp(
+    body: { accountNumber: string; amount: number; rail: string; client?: 'WEB' | 'MOBILE' },
+    idempotencyKey: string,
+  ): Observable<TopUp> {
+    return this.http.post<TopUp>(`${API}/topups`, body, { headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }) });
+  }
+
+  topUp(id: string): Observable<TopUp> {
+    return this.http.get<TopUp>(`${API}/topups/${encodeURIComponent(id)}`);
+  }
+
+  /** Finishes an approved top-up; safe to repeat. Returns the current state. */
+  captureTopUp(id: string): Observable<TopUp> {
+    return this.http.post<TopUp>(`${API}/topups/${encodeURIComponent(id)}/capture`, {});
+  }
+
+  setPin(password: string, pin: string) {
+    return this.http.put<{ message: string }>(`${API}/me/pin`, { password, pin });
+  }
+
+  securityEvents(): Observable<SecurityEvent[]> {
+    return this.http.get<SecurityEvent[]>(`${API}/me/security-events`);
+  }
+
+  /** Local development only; the API needs DEV_TOOLS_ENABLED=true. */
+  devFund(accountNumber: string, amount: number) {
+    return this.http.post<{ reference: string; accountNumber: string; balance: number }>(`${API}/dev/fund`, {
+      accountNumber,
+      amount,
+    });
+  }
+
+  clear(): void {
+    this._accounts.set(null);
+  }
+}
