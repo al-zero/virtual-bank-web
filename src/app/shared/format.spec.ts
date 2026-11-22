@@ -1,4 +1,4 @@
-import { dayLabel, extractToken, formatMoney, groupAccountNumber, initials, isValidAccountNumber, parseAmount } from './format';
+import { dayLabel, extractToken, formatMoney, formatMsisdn, groupAccountNumber, initials, isValidAccountNumber, normalizeMsisdn, parseAmount } from './format';
 
 describe('format', () => {
   it('formats USD with a symbol and ZWG with its code', () => {
@@ -36,5 +36,15 @@ describe('format', () => {
     const now = new Date(2026, 10, 8, 12);
     expect(dayLabel(new Date(2026, 10, 8, 1).toISOString(), now)).toBe('Today');
     expect(dayLabel(new Date(2026, 10, 7, 23).toISOString(), now)).toBe('Yesterday');
+  });
+
+  it('normalizeMsisdn accepts Zimbabwe mobiles the way the API does', () => {
+    for (const s of ['0771234567', '+263 77 123 4567', '263771234567', '771234567']) {
+      expect(normalizeMsisdn(s)).toBe('263771234567');
+    }
+    for (const s of ['', '0242123456', '27821234567', 'abc']) {
+      expect(normalizeMsisdn(s)).toBeNull();
+    }
+    expect(formatMsisdn('263772000001')).toBe('077 200 0001');
   });
 });

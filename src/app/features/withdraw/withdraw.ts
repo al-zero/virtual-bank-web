@@ -7,7 +7,7 @@ import { errorText, toApiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
 import { BankService } from '../../core/bank.service';
 import { AccountDetails, Rail, Withdrawal } from '../../core/models';
-import { AccountNumberPipe, MoneyPipe, formatMoney, parseAmount } from '../../shared/format';
+import { AccountNumberPipe, MoneyPipe, formatMoney, normalizeMsisdn, parseAmount } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 import { ToastService, copyText } from '../../shared/toast';
 
@@ -26,7 +26,7 @@ type Step = 'details' | 'review' | 'done';
       <div class="page-head">
         <div>
           <h1>Withdraw</h1>
-          <p class="muted">Send money from your account to PayPal.</p>
+          <p class="muted">Send money from your account to PayPal or EcoCash.</p>
         </div>
       </div>
 
@@ -67,10 +67,10 @@ type Step = 'details' | 'review' | 'done';
               @for (r of methods(); track r.code) {
                 <label class="method" [class.on]="rail() === r.code">
                   <input type="radio" name="rail" [value]="r.code" [ngModel]="rail()" (ngModelChange)="rail.set($event)" />
-                  <span class="method-icon" [class.paypal]="r.code === 'PAYPAL'">{{ r.code === 'PAYPAL' ? 'P' : '≈' }}</span>
+                  <span class="method-icon" [class.paypal]="r.code === 'PAYPAL'" [class.ecocash]="r.code === 'ECOCASH'">{{ r.code === 'PAYPAL' ? 'P' : r.code === 'ECOCASH' ? 'EC' : '≈' }}</span>
                   <span class="grow">
                     <b>{{ r.name }}</b>
-                    <span class="subtle block">{{ r.simulated ? 'No real money is sent' : 'To a PayPal account email' }}</span>
+                    <span class="subtle block">{{ r.simulated ? 'No real money is sent' : r.payoutDestination === 'PHONE' ? 'To an ' + r.name + ' number' : 'To a ' + r.name + ' account email' }}</span>
                   </span>
                   @if (r.simulated) { <span class="badge badge-warning">Simulated</span> }
                 </label>
@@ -79,10 +79,10 @@ type Step = 'details' | 'review' | 'done';
 
             @if (selectedRail(); as r) {
               <div class="field">
-                <label for="dest">{{ r.payoutDestination === 'EMAIL' ? 'PayPal email' : 'Where to' }}</label>
+                <label for="dest">{{ r.payoutDestination === 'EMAIL' ? 'PayPal email' : r.payoutDestination === 'PHONE' ? r.name + ' number' : 'Where to' }}</label>
                 <input id="dest" class="input" name="dest" autocomplete="off" maxlength="200"
-                  [type]="r.payoutDestination === 'EMAIL' ? 'email' : 'text'"
-                  [placeholder]="r.payoutDestination === 'EMAIL' ? 'name@example.com' : 'e.g. EcoCash +263 77 123 4567'"
+                  [type]="r.payoutDestination === 'EMAIL' ? 'email' : r.payoutDestination === 'PHONE' ? 'tel' : 'text'"
+                  [placeholder]="r.payoutDestination === 'EMAIL' ? 'name@example.com' : r.payoutDestination === 'PHONE' ? '077 123 4567' : 'e.g. EcoCash +263 77 123 4567'"
                   [ngModel]="destination()" (ngModelChange)="destination.set($event)" />
                 @if (destinationProblem(); as p) { <span class="error-text">{{ p }}</span> }
               </div>
@@ -193,6 +193,7 @@ type Step = 'details' | 'review' | 'done';
     .method:has(input:focus-visible) { outline: 2px solid var(--primary); outline-offset: 2px; }
     .method-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; font-weight: 800; background: var(--surface-3); color: var(--text-2); }
     .method-icon.paypal { background: #003087; color: #fff; font-style: italic; }
+    .method-icon.ecocash { background: #0a4fa0; color: #fff; font-size: .8125rem; }
     .block { display: block; }
     .amount { position: relative; }
     .amount .ccy { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-weight: 700; color: var(--text-3); }
@@ -252,6 +253,7 @@ export class Withdraw {
     const d = this.destination().trim();
     if (!d) return null;
     if (this.selectedRail()?.payoutDestination === 'EMAIL' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d)) return 'Enter a valid email address.';
+    if (this.selectedRail()?.payoutDestination === 'PHONE' && !normalizeMsisdn(d)) return 'Enter a Zimbabwe mobile number.';
     return null;
   });
   protected readonly amountProblem = computed(() => {

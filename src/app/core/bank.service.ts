@@ -14,6 +14,7 @@ import {
   TransactionPage,
   TransferRequest,
   TransferResult,
+  Move,
 } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -67,6 +68,19 @@ export class BankService {
     return this.http.post<Withdrawal>(`${API}/withdrawals/${encodeURIComponent(id)}/refresh`, {});
   }
 
+  /** Moves money from one rail to another in one step. Reuse the key when retrying. */
+  startMove(
+    body: { accountNumber: string; amount: number; fromRail: string; payer?: string; toRail: string; destination: string; pin: string },
+    idempotencyKey: string,
+  ): Observable<Move> {
+    return this.http.post<Move>(`${API}/moves`, { ...body, client: 'WEB' }, { headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }) });
+  }
+
+  /** Checks the source payment and moves it along. Safe to repeat. */
+  refreshMove(id: string): Observable<Move> {
+    return this.http.post<Move>(`${API}/moves/${encodeURIComponent(id)}/refresh`, {});
+  }
+
   /** Operators only. */
   railAccount(rail: string, days = 30): Observable<RailAccount> {
     const params = new HttpParams().set('days', days);
@@ -79,7 +93,7 @@ export class BankService {
 
   /** Reuse the same key when retrying, so a retry returns the first top-up instead of starting another. */
   startTopUp(
-    body: { accountNumber: string; amount: number; rail: string; client?: 'WEB' | 'MOBILE' },
+    body: { accountNumber: string; amount: number; rail: string; client?: 'WEB' | 'MOBILE'; payer?: string },
     idempotencyKey: string,
   ): Observable<TopUp> {
     return this.http.post<TopUp>(`${API}/topups`, body, { headers: new HttpHeaders({ 'Idempotency-Key': idempotencyKey }) });

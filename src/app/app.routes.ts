@@ -12,6 +12,7 @@ export const routes: Routes = [
       { path: 'accounts', title: 'Accounts · Virtual Bank', loadComponent: () => import('./features/accounts/accounts').then((m) => m.Accounts) },
       { path: 'accounts/:number', title: 'Account · Virtual Bank', loadComponent: () => import('./features/accounts/account-detail').then((m) => m.AccountDetail) },
       { path: 'withdraw', title: 'Withdraw · Virtual Bank', loadComponent: () => import('./features/withdraw/withdraw').then((m) => m.Withdraw) },
+      { path: 'move', title: 'Move money · Virtual Bank', loadComponent: () => import('./features/move/move').then((m) => m.MoveMoney) },
       { path: 'add-money', title: 'Add money · Virtual Bank', loadComponent: () => import('./features/topup/add-money').then((m) => m.AddMoney) },
       { path: 'send', title: 'Send money · Virtual Bank', loadComponent: () => import('./features/transfer/send').then((m) => m.Send) },
       { path: 'operations/paypal', title: 'PayPal account · Virtual Bank', loadComponent: () => import('./features/ops/paypal-account').then((m) => m.PayPalAccount) },

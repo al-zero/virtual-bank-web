@@ -69,6 +69,7 @@ import { TransactionList } from '../../shared/transaction-list';
         <a routerLink="/accounts" class="action"><span class="action-icon"><vb-icon name="plus" [size]="20" /></span>New account</a>
         <a routerLink="/withdraw" [queryParams]="selected() ? { account: selected() } : {}" class="action">
           <span class="action-icon"><vb-icon name="up" [size]="20" /></span>Withdraw</a>
+        <a routerLink="/move" class="action"><span class="action-icon"><vb-icon name="swap" [size]="20" /></span>Move money</a>
       </section>
 
       <div class="grid">
@@ -126,7 +127,7 @@ import { TransactionList } from '../../shared/transaction-list';
       border: 2px dashed var(--border-strong); color: var(--text-2); text-decoration: none !important; text-align: center; padding: 16px;
     }
     .add-card:hover { border-color: var(--primary); color: var(--primary); background: var(--primary-soft); }
-    .actions { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; }
+    .actions { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; }
     .action {
       display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 16px; background: var(--surface);
       border: 1px solid var(--border); color: var(--text); font-weight: 600; text-decoration: none !important; font-size: .9rem;
@@ -142,7 +143,7 @@ import { TransactionList } from '../../shared/transaction-list';
     .tip p { margin-top: 4px; }
     @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } }
     @media (max-width: 700px) {
-      .actions { grid-template-columns: repeat(5, 1fr); gap: 6px; }
+      .actions { grid-template-columns: repeat(3, 1fr); gap: 6px; }
       .action { flex-direction: column; text-align: center; gap: 6px; padding: 12px 6px; font-size: .75rem; }
       .cards { grid-template-columns: 1fr; }
     }

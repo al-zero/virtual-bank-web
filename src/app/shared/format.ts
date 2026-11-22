@@ -81,3 +81,18 @@ export function isValidAccountNumber(n: string): boolean {
   }
   return (10 - (sum % 10)) % 10 === Number(n[9]);
 }
+
+/** Zimbabwe mobile number as 263XXXXXXXXX, or null. Accepts "0771 234 567", "+263 77 123 4567", "771234567". Mirrors the API. */
+export function normalizeMsisdn(raw: string | null | undefined): string | null {
+  let d = (raw ?? '').replace(/[\s()+-]/g, '');
+  if (!/^\d+$/.test(d)) return null;
+  if (d.startsWith('263')) d = d.slice(3);
+  else if (d.startsWith('0')) d = d.slice(1);
+  return /^7\d{8}$/.test(d) ? '263' + d : null;
+}
+
+/** "263772000001" → "077 200 0001". */
+export function formatMsisdn(msisdn: string): string {
+  const n = msisdn.startsWith('263') ? '0' + msisdn.slice(3) : msisdn;
+  return n.length === 10 ? `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}` : n;
+}

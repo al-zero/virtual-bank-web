@@ -147,7 +147,7 @@ export class Shell {
   protected readonly sideNav = computed<NavItem[]>(() => {
     // Withdraw sits next to Add money in the sidebar; the phone tab bar has no room, so it is on the dashboard there.
     const items = [...this.nav];
-    items.splice(3, 0, { path: '/withdraw', label: 'Withdraw', icon: 'up' });
+    items.splice(3, 0, { path: '/withdraw', label: 'Withdraw', icon: 'up' }, { path: '/move', label: 'Move money', icon: 'swap' });
     if (this.auth.user()?.operator) items.push({ path: '/operations/paypal', label: 'PayPal account', icon: 'shield' });
     return items;
   });

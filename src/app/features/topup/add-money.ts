@@ -6,7 +6,8 @@ import { switchMap } from 'rxjs/operators';
 import { errorText } from '../../core/api-error';
 import { BankService } from '../../core/bank.service';
 import { Rail, TopUp } from '../../core/models';
-import { AccountNumberPipe, MoneyPipe, parseAmount } from '../../shared/format';
+import { AccountNumberPipe, MoneyPipe, formatMsisdn, normalizeMsisdn, parseAmount } from '../../shared/format';
+import { AuthService } from '../../core/auth.service';
 import { Icon } from '../../shared/icon';
 import { ToastService, copyText } from '../../shared/toast';
 
@@ -61,16 +62,25 @@ type Step = 'details' | 'waiting' | 'done';
                 @for (r of methods(); track r.code) {
                   <label class="method" [class.on]="rail() === r.code">
                     <input type="radio" name="rail" [value]="r.code" [ngModel]="rail()" (ngModelChange)="rail.set($event)" />
-                    <span class="method-icon" [class.paypal]="r.code === 'PAYPAL'">{{ r.code === 'PAYPAL' ? 'P' : '★' }}</span>
+                    <span class="method-icon" [class.paypal]="r.code === 'PAYPAL'" [class.ecocash]="r.code === 'ECOCASH'">{{ r.code === 'PAYPAL' ? 'P' : r.code === 'ECOCASH' ? 'EC' : '★' }}</span>
                     <span class="grow">
                       <b>{{ r.name }}</b>
-                      <span class="subtle block">{{ r.simulated ? 'Development only · no real money' : 'Pay on ' + r.name + ', then come back' }}</span>
+                      <span class="subtle block">{{ r.simulated ? 'Development only · no real money' : r.payInMethod === 'PHONE' ? 'Approve with your PIN on your phone' : 'Pay on ' + r.name + ', then come back' }}</span>
                     </span>
                     @if (r.simulated) { <span class="badge badge-warning">Test</span> }
                   </label>
                 }
               }
             </fieldset>
+
+            @if (onPhone()) {
+              <div class="field">
+                <label for="payer">{{ selectedRail()?.name }} number</label>
+                <input id="payer" class="input" name="payer" type="tel" autocomplete="tel" placeholder="077 123 4567"
+                  [ngModel]="payer()" (ngModelChange)="payer.set($event)" />
+                @if (payer().trim() && !payerNumber()) { <span class="error-text">Enter a Zimbabwe mobile number.</span> }
+              </div>
+            }
 
             <div class="field">
               <label for="amount">Amount</label>
@@ -92,7 +102,8 @@ type Step = 'details' | 'waiting' | 'done';
             }
 
             <button class="btn btn-primary btn-lg btn-block" type="submit" [disabled]="!canStart() || busy()">
-              @if (busy()) { <span class="spinner"></span> {{ selectedRail()?.simulated ? 'Adding…' : 'Opening ' + selectedRail()?.name + '…' }} }
+              @if (busy()) { <span class="spinner"></span> {{ selectedRail()?.simulated ? 'Adding…' : onPhone() ? 'Sending to your phone…' : 'Opening ' + selectedRail()?.name + '…' }} }
+              @else if (onPhone()) { Pay with {{ selectedRail()?.name }} }
               @else { Continue{{ selectedRail()?.simulated ? '' : ' to ' + (selectedRail()?.name ?? 'pay') }} <vb-icon name="chevron" [size]="18" /> }
             </button>
           </form>
@@ -104,7 +115,11 @@ type Step = 'details' | 'waiting' | 'done';
               <div class="pulse"><span class="spinner big"></span></div>
               <div class="summary">
                 <span class="sum num">{{ t.amount | money: t.currency }}</span>
-                <span class="muted">Waiting for {{ t.railName }} to confirm.</span>
+                @if (phoneWait(); as n) {
+                  <span class="muted">Approve it on your phone: enter your {{ t.railName }} PIN on <b>{{ n }}</b> when it asks.</span>
+                } @else {
+                  <span class="muted">Waiting for {{ t.railName }} to confirm.</span>
+                }
               </div>
               <p class="subtle">This page updates by itself.</p>
               @if (error(); as e) {
@@ -173,6 +188,7 @@ type Step = 'details' | 'waiting' | 'done';
     .method-icon { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; font-weight: 800;
       background: var(--surface-3); color: var(--text-2); }
     .method-icon.paypal { background: #003087; color: #fff; font-style: italic; }
+    .method-icon.ecocash { background: #0a4fa0; color: #fff; font-size: .8125rem; }
     .block { display: block; }
     .amount { position: relative; }
     .amount .ccy { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-weight: 700; color: var(--text-3); }
@@ -243,8 +259,19 @@ export class AddMoney {
     if (a < 1) return `The least you can add is 1.00 ${this.currency()}.`;
     return null;
   });
+  /** Phone rails (EcoCash): the customer approves with a PIN on their phone; we need their number. */
+  protected readonly onPhone = computed(() => this.selectedRail()?.payInMethod === 'PHONE');
+  protected readonly payer = signal(inject(AuthService).user()?.mobile ?? '');
+  protected readonly payerNumber = computed(() => normalizeMsisdn(this.payer()));
+  /** The formatted number while waiting for a phone approval, else null. */
+  protected readonly phoneWait = signal<string | null>(null);
   protected readonly canStart = computed(
-    () => !!this.account() && !!this.selectedRail() && this.amount() !== null && !this.amountProblem(),
+    () =>
+      !!this.account() &&
+      !!this.selectedRail() &&
+      this.amount() !== null &&
+      !this.amountProblem() &&
+      (!this.onPhone() || !!this.payerNumber()),
   );
 
   constructor() {
@@ -309,7 +336,8 @@ export class AddMoney {
     const rail = this.selectedRail();
     if (!this.canStart() || amount === null || !rail) return;
     // Same key while the details are unchanged, so a double click or retry cannot open two top-ups.
-    const fingerprint = `${this.account()}|${rail.code}|${amount}`;
+    const payer = this.onPhone() ? (this.payerNumber() ?? undefined) : undefined;
+    const fingerprint = `${this.account()}|${rail.code}|${amount}|${payer ?? ''}`;
     if (fingerprint !== this.keyFor || !this.idempotencyKey) {
       this.idempotencyKey = crypto.randomUUID();
       this.keyFor = fingerprint;
@@ -317,16 +345,18 @@ export class AddMoney {
     this.busy.set(true);
     this.error.set(null);
     this.bank
-      .startTopUp({ accountNumber: this.account(), amount, rail: rail.code, client: 'WEB' }, this.idempotencyKey)
+      .startTopUp({ accountNumber: this.account(), amount, rail: rail.code, client: 'WEB', payer }, this.idempotencyKey)
       .subscribe({
         next: (t) => {
           this.topUp.set(t);
           if (t.status !== 'CREATED') return this.finish(t);
           if (rail.simulated) return this.check();
           if (!t.approvalUrl) {
+            // Phone rail: nothing to open; the customer approves on their phone while we keep checking.
             this.busy.set(false);
+            this.phoneWait.set(payer ? formatMsisdn(payer) : null);
             this.step.set('waiting');
-            return this.startPolling(t.id);
+            return this.startPolling(t.id, !!payer);
           }
           // Leave for the provider in this tab; it sends the user back to /add-money?topup=<id>.
           this.redirect(t.approvalUrl);
@@ -359,10 +389,11 @@ export class AddMoney {
   }
 
   /** The return page usually captures; reading the status every few seconds notices it. */
-  private startPolling(id: string): void {
+  /** {@code ask}: ask the provider each time (phone rails, where nothing else finishes it); else just read it. */
+  private startPolling(id: string, ask = false): void {
     this.poll?.unsubscribe();
     this.poll = timer(3000, 3000)
-      .pipe(switchMap(() => this.bank.topUp(id)))
+      .pipe(switchMap(() => (ask ? this.bank.captureTopUp(id) : this.bank.topUp(id))))
       .subscribe({
         next: (t) => {
           if (t.status !== 'CREATED') this.finish(t);

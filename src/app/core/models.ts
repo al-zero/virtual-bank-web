@@ -112,8 +112,10 @@ export interface Rail {
   currencies: string[];
   /** Moves no real money (local development, or a labelled simulated payout). */
   simulated: boolean;
-  /** What a withdrawal asks for: a PayPal EMAIL, or free TEXT. Null when the rail cannot pay out. */
-  payoutDestination: 'EMAIL' | 'TEXT' | null;
+  /** What a withdrawal asks for: a PayPal EMAIL, a mobile wallet PHONE number, or free TEXT. Null when the rail cannot pay out. */
+  payoutDestination: 'EMAIL' | 'PHONE' | 'TEXT' | null;
+  /** How a top-up is approved: on the provider's page (REDIRECT) or with a PIN on the phone (PHONE, needs a payer number). */
+  payInMethod: 'REDIRECT' | 'PHONE' | null;
 }
 
 export type TopUpStatus = 'CREATED' | 'COMPLETED' | 'FAILED' | 'CANCELLED';
@@ -178,5 +180,31 @@ export interface Withdrawal {
   providerStatus: string | null;
   reference: string | null;
   failureReason: string | null;
+  createdAt: string;
+}
+
+/**
+ * A move between rails, e.g. PayPal in and EcoCash out, through the customer's account. PAYING_IN: approve at the
+ * source (approvalUrl, or on the phone). SENDING: arrived, on its way on. KEPT: arrived but not sent on, so it is in
+ * the account (note says why). FAILED: the source payment did not happen; nothing was taken.
+ */
+export type MoveStatus = 'PAYING_IN' | 'SENDING' | 'COMPLETED' | 'KEPT' | 'FAILED';
+
+export interface Move {
+  id: string;
+  status: MoveStatus;
+  amount: number;
+  currency: string;
+  accountNumber: string;
+  fromRail: string;
+  fromName: string;
+  payer: string | null;
+  toRail: string;
+  toName: string;
+  destination: string;
+  approvalUrl: string | null;
+  withdrawalId: string | null;
+  providerStatus: string | null;
+  note: string | null;
   createdAt: string;
 }
