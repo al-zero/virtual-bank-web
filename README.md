@@ -1,37 +1,68 @@
-# Virtual Bank – Angular web app
+# Virtual Bank – web portal
 
-Angular 22 (standalone components, signals, zoneless), plain CSS design tokens with light and dark themes.
-It talks to the Spring Boot API in `../virtual-bank-api` and uses the same brand as the Flutter app.
+The Angular web portal for **Virtual Bank**, a multi-currency banking project. It talks to the
+[Virtual Bank API](https://github.com/al-zero/virtual-bank-api), and shares its brand with the
+[Flutter mobile app](https://github.com/al-zero/virtual-bank-app).
 
-## Run
+Angular 22 (standalone components, signals, zoneless) and plain CSS design tokens with light and dark themes.
 
-```bash
-# 1. API (from ../virtual-bank-api). DEV_TOOLS_ENABLED enables "Add test money";
-#    PUBLIC_BASE_URL makes password-reset emails link to this app.
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)
-DEV_TOOLS_ENABLED=true PUBLIC_BASE_URL=http://localhost:4200 mvn spring-boot:run
+## Getting started
 
-# 2. Web app
-npm install
-npm start            # http://localhost:4200 (use `npx ng serve --port 4300` if 4200 is taken)
+### 1. Install
+
+| Tool | Version | Check with |
+| --- | --- | --- |
+| Node.js | 22 LTS (20.19 or newer also works) | `node -v` |
+| npm | comes with Node | `npm -v` |
+
+### 2. Start the API
+
+The portal needs the API running on `http://localhost:8080`. Follow
+[the API's Getting started](https://github.com/al-zero/virtual-bank-api#getting-started) first. Clone the three
+repositories side by side:
+
+```
+virtual-bank/
+  virtual-bank-api/
+  virtual-bank-web/    <- this one
+  virtual-bank-app/
 ```
 
-`ng serve` forwards `/api` to `http://localhost:8080` (`proxy.conf.json`), so the API needs no CORS setup in
-development. For a production deployment, serve `dist/` behind the same domain as the API with a reverse proxy
-for `/api`, or add a CORS configuration to `SecurityConfig`.
+Starting the API with `DEV_TOOLS_ENABLED=true` adds "Add test money" to the account page, and with
+`PUBLIC_BASE_URL=http://localhost:4200` password-reset emails link back to this portal.
 
-Activation emails and SMS codes are printed in the API log. On the Activate page paste the whole email link
-(or just the token) and type the 6-digit code.
+### 3. Run the portal
+
+```bash
+cd virtual-bank-web
+npm install
+npm start            # opens on http://localhost:4200
+```
+
+Port 4200 taken? Run `npx ng serve --port 4300` instead.
+
+`ng serve` forwards `/api` to `http://localhost:8080` (`proxy.conf.json`), so the API needs no CORS setup in
+development. If your API runs on another port, change the target in `proxy.conf.json`.
+
+### 4. Sign up
+
+Register on the portal. The activation link and 6-digit code are printed in the **API's** log (no real email or
+SMS is sent). On the Activate page paste the whole link (or just the token) and type the code. Then set a
+transaction PIN in Settings and use "Add test money" on an account.
 
 ## Screens
 
 | Route | What it does |
 | --- | --- |
-| `/login`, `/register`, `/activate`, `/forgot-password`, `/reset-password?token=` | Sign-in with a lockout countdown (423), sign-up with the API's validation rules, two-step activation, password recovery |
-| `/` | Balance cards per currency, quick actions, recent activity, today's limit for the selected account |
-| `/accounts`, `/accounts/:number` | All accounts, open a USD/ZWG account, details with limits, paged history, "Add test money" (dev only) |
-| `/send` | Details → review + PIN → receipt. Live recipient check (Luhn check digit, then `/accounts/lookup`), balance and limit checks before sending |
-| `/settings` | Profile, set or change the transaction PIN (same weak-PIN rule as the API), theme, security activity, sign out |
+| `/login`, `/register`, `/activate`, `/forgot-password`, `/reset-password` | Sign-in with a lockout countdown, sign-up, two-step activation, password recovery |
+| `/` | Balance cards per currency, quick actions, recent activity, today's limit |
+| `/accounts`, `/accounts/:number` | All accounts, open one in any of nine currencies, details with limits and history |
+| `/send` | Details, review with PIN, receipt. Checks the recipient's name before anything is sent |
+| `/convert` | Convert between your own currencies at a rate held for 60 seconds |
+| `/add-money` | Top up by card (Stripe), PayPal or EcoCash, depending on the currency |
+| `/withdraw` | Send money out to PayPal or EcoCash |
+| `/move` | PayPal to EcoCash (or back) in one step |
+| `/settings` | Profile, transaction PIN, light or dark theme, security activity, sign out |
 
 ## How it works
 
@@ -45,9 +76,9 @@ Activation emails and SMS codes are printed in the API log. On the Activate page
 - Tokens are kept in `localStorage` so a reload stays signed in. Any script on the page could read them; an
   httpOnly refresh cookie would be safer but needs an API change.
 
-## Test
+## Tests
 
 ```bash
-npm test             # Vitest: formatting, account-number check, error mapping, PIN rule, refresh interceptor
+npm test             # Vitest: money formatting, currencies, account-number check, error mapping, PIN rule, token refresh
 npm run build
 ```
