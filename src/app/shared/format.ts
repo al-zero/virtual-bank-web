@@ -6,7 +6,12 @@ const LOCALE = 'en-US';
 export function formatMoney(amount: number | string | null | undefined, currency: string): string {
   const n = Number(amount ?? 0);
   try {
-    return new Intl.NumberFormat(LOCALE, { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).format(n);
+    return new Intl.NumberFormat(LOCALE, {
+      style: 'currency',
+      currency,
+      // Yuan and yen share the narrow "¥"; the full symbol tells them apart (CN¥ and ¥).
+      currencyDisplay: currency === 'CNY' ? 'symbol' : 'narrowSymbol',
+    }).format(n);
   } catch {
     return `${currency} ${n.toLocaleString(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   }
@@ -39,10 +44,54 @@ export function extractToken(input: string): string {
   return m ? decodeURIComponent(m[1]) : v;
 }
 
-/** A positive amount with at most 2 decimals, as the API requires. */
-export function parseAmount(input: string | number | null | undefined): number | null {
+/** Decimals a currency has: none for yen, 2 for the rest. */
+export function currencyDecimals(currency: string | null | undefined): number {
+  return currency === 'JPY' ? 0 : 2;
+}
+
+/** One-tap amounts worth roughly the same in every currency. */
+export function quickAmounts(currency: string | null | undefined): number[] {
+  switch (currency) {
+    case 'JPY':
+      return [1000, 3000, 5000, 10000];
+    case 'RUB':
+      return [1000, 2000, 5000, 10000];
+    case 'ZAR':
+    case 'ZWG':
+      return [100, 200, 500, 1000];
+    case 'CNY':
+    case 'AED':
+    case 'SAR':
+      return [50, 100, 200, 500];
+    default:
+      return [10, 20, 50, 100];
+  }
+}
+
+/** What to tell someone whose amount has too many decimals. */
+export function decimalsHint(currency: string | null | undefined): string {
+  return currencyDecimals(currency) === 0
+    ? `${currency} has no decimals. Enter a whole amount above zero.`
+    : 'Enter an amount above zero with at most 2 decimals.';
+}
+
+/** `amount` at `rate`, rounded down to the target currency's smallest unit, like the API. */
+export function convertAmount(amount: number, rate: number, currency: string): number {
+  const unit = 10 ** currencyDecimals(currency);
+  // toFixed first: 100 * 0.2723 * 100 is 2722.9999… in floating point and would lose a cent.
+  return Math.floor(Number((amount * rate * unit).toFixed(6))) / unit;
+}
+
+/** An exchange rate for display: 4 decimals, or 6 for small ones such as 1 JPY = 0.006186 USD. */
+export function formatRate(rate: number): string {
+  return String(Number(rate.toFixed(rate < 0.1 ? 6 : 4)));
+}
+
+/** A positive amount with no more decimals than the currency has, as the API requires. */
+export function parseAmount(input: string | number | null | undefined, currency?: string | null): number | null {
   const v = String(input ?? '').replace(/[,\s]/g, '');
   if (!/^\d+(\.\d{1,2})?$/.test(v)) return null;
+  if (currencyDecimals(currency) === 0 && /\.\d*[1-9]/.test(v)) return null;
   const n = Number(v);
   return n > 0 ? n : null;
 }

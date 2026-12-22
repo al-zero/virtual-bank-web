@@ -7,7 +7,7 @@ import { errorText, toApiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
 import { BankService } from '../../core/bank.service';
 import { AccountDetails, Rail, Withdrawal } from '../../core/models';
-import { AccountNumberPipe, MoneyPipe, formatMoney, normalizeMsisdn, parseAmount } from '../../shared/format';
+import { AccountNumberPipe, MoneyPipe, formatMoney, normalizeMsisdn, parseAmount, decimalsHint } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 import { ToastService, copyText } from '../../shared/toast';
 
@@ -248,7 +248,7 @@ export class Withdraw {
       .sort((a, b) => Number(a.simulated) - Number(b.simulated)),
   );
   protected readonly selectedRail = computed(() => this.methods().find((r) => r.code === this.rail()) ?? null);
-  protected readonly amount = computed(() => parseAmount(this.amountText()));
+  protected readonly amount = computed(() => parseAmount(this.amountText(), this.currency()));
   protected readonly destinationProblem = computed(() => {
     const d = this.destination().trim();
     if (!d) return null;
@@ -259,7 +259,7 @@ export class Withdraw {
   protected readonly amountProblem = computed(() => {
     if (!this.amountText().trim()) return null;
     const a = this.amount();
-    if (a === null) return 'Enter an amount with at most 2 decimals.';
+    if (a === null) return decimalsHint(this.currency());
     const d = this.details();
     if (!d) return null;
     if (a < 1) return `The least you can withdraw is ${formatMoney(1, d.currency)}.`;

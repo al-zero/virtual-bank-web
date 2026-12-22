@@ -3,7 +3,7 @@
 export const API = '/api/v1';
 
 /** Currencies configured in the API (`app.accounts.currencies`). */
-export const SUPPORTED_CURRENCIES = ['USD', 'ZWG'] as const;
+export const SUPPORTED_CURRENCIES = ['USD', 'ZWG', 'AED', 'ZAR', 'GBP', 'SAR', 'CNY', 'JPY', 'RUB'] as const;
 
 export interface TokenResponse {
   accessToken: string;
@@ -58,7 +58,7 @@ export interface AccountDetails extends Account {
 export interface Transaction {
   reference: string;
   /** PAYIN is a top-up through a payment rail; counterpartyName is the rail, e.g. "PayPal". */
-  type: 'TRANSFER' | 'FUNDING' | 'PAYIN' | 'PAYOUT' | 'PAYOUT_RETURNED';
+  type: 'TRANSFER' | 'FUNDING' | 'PAYIN' | 'PAYOUT' | 'PAYOUT_RETURNED' | 'FX';
   direction: 'DEBIT' | 'CREDIT';
   /** Always positive; `direction` says which way it went. */
   amount: number;
@@ -207,4 +207,33 @@ export interface Move {
   providerStatus: string | null;
   note: string | null;
   createdAt: string;
+}
+
+/** Today's rate for a pair: 1 `from` = `rate` `to`. LIVE is the market feed; PEG is the official peg (feed down). */
+export interface FxRate {
+  from: string;
+  to: string;
+  rate: number;
+  marketRate: number;
+  source: 'LIVE' | 'PEG';
+  asOf: string;
+}
+
+/** A rate fixed for a short time (QUOTED), or the conversion between two of the user's accounts (COMPLETED). */
+export interface FxConversion {
+  quoteId: string;
+  status: 'QUOTED' | 'COMPLETED';
+  fromAccountNumber: string;
+  toAccountNumber: string;
+  fromCurrency: string;
+  toCurrency: string;
+  sellAmount: number;
+  buyAmount: number;
+  rate: number;
+  marketRate: number;
+  rateSource: 'LIVE' | 'PEG';
+  expiresAt: string;
+  completedAt: string | null;
+  fromBalance: number;
+  toBalance: number;
 }

@@ -7,7 +7,7 @@ import { errorText, toApiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
 import { BankService } from '../../core/bank.service';
 import { AccountDetails, Recipient, TransferResult } from '../../core/models';
-import { AccountNumberPipe, MoneyPipe, formatMoney, initials, isValidAccountNumber, parseAmount } from '../../shared/format';
+import { AccountNumberPipe, MoneyPipe, formatMoney, initials, isValidAccountNumber, parseAmount, decimalsHint } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 import { ToastService, copyText } from '../../shared/toast';
 
@@ -232,7 +232,7 @@ export class Send implements OnInit {
 
   protected readonly activeAccounts = computed(() => (this.bank.accounts() ?? []).filter((a) => a.status === 'ACTIVE'));
   protected readonly currency = computed(() => this.fromDetails()?.currency ?? 'USD');
-  protected readonly amount = computed(() => parseAmount(this.amountText()));
+  protected readonly amount = computed(() => parseAmount(this.amountText(), this.currency()));
   protected readonly currencyMismatch = computed(() => {
     const r = this.recipient();
     return !!r && !!this.fromDetails() && r.currency !== this.fromDetails()!.currency;
@@ -241,7 +241,7 @@ export class Send implements OnInit {
     const text = this.amountText().trim();
     if (!text) return null;
     const a = this.amount();
-    if (a === null) return 'Enter an amount above zero with at most 2 decimals.';
+    if (a === null) return decimalsHint(this.currency());
     const d = this.fromDetails();
     if (!d) return null;
     if (a > d.balance) return `That's more than your available ${formatMoney(d.balance, d.currency)}.`;

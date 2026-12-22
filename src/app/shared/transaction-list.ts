@@ -70,6 +70,7 @@ export class TransactionList {
     if (t.type === 'PAYIN') return `Top up · ${t.counterpartyName}`;
     if (t.type === 'PAYOUT') return t.description ?? 'Withdrawal';
     if (t.type === 'PAYOUT_RETURNED') return 'Withdrawal returned';
+    if (t.type === 'FX') return t.direction === 'CREDIT' ? 'Currency exchange · in' : 'Currency exchange · out';
     return t.direction === 'CREDIT' ? `From ${t.counterpartyName}` : `To ${t.counterpartyName}`;
   }
 }

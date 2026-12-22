@@ -176,6 +176,9 @@ a:hover { text-decoration: underline; }
   transition: background 0.15s, transform 0.05s, box-shadow 0.15s, border-color 0.15s;
   text-decoration: none !important;
 }
+/* A button that fills a row may wrap its label on a phone instead of pushing the page wider. */
+.btn.grow { white-space: normal; height: auto; min-height: 44px; padding-block: 8px; line-height: 1.25; text-align: center; }
+
 .btn:hover:not(:disabled) { background: var(--surface-3); }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 .btn:focus-visible { outline: none; box-shadow: var(--focus); }

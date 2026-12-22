@@ -121,7 +121,7 @@ interface NavItem {
       }
       .content { padding: 20px 16px 110px; }
       .tabbar {
-        display: grid; grid-template-columns: repeat(4, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+        display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
         padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--bg-elevated) 92%, transparent);
         backdrop-filter: blur(14px); border-top: 1px solid var(--border);
       }
@@ -147,7 +147,7 @@ export class Shell {
   protected readonly sideNav = computed<NavItem[]>(() => {
     // Withdraw sits next to Add money in the sidebar; the phone tab bar has no room, so it is on the dashboard there.
     const items = [...this.nav];
-    items.splice(3, 0, { path: '/withdraw', label: 'Withdraw', icon: 'up' }, { path: '/move', label: 'Move money', icon: 'swap' });
+    items.splice(3, 0, { path: '/withdraw', label: 'Withdraw', icon: 'up' }, { path: '/move', label: 'Move money', icon: 'swap' }, { path: '/convert', label: 'Convert', icon: 'refresh' });
     if (this.auth.user()?.operator) items.push({ path: '/operations/paypal', label: 'PayPal account', icon: 'shield' });
     return items;
   });

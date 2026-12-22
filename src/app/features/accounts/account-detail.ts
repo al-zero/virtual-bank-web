@@ -6,7 +6,7 @@ import { errorText, toApiError } from '../../core/api-error';
 import { BankService } from '../../core/bank.service';
 import { AccountDetails, Transaction } from '../../core/models';
 import { AccountCard } from '../../shared/account-card';
-import { MoneyPipe, parseAmount } from '../../shared/format';
+import { MoneyPipe, decimalsHint, parseAmount } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast';
 import { TransactionList } from '../../shared/transaction-list';
@@ -146,9 +146,9 @@ export class AccountDetail {
   }
 
   protected fund(): void {
-    const amount = parseAmount(this.fundAmount);
+    const amount = parseAmount(this.fundAmount, this.account()?.currency);
     if (amount === null) {
-      this.error.set('Enter an amount above zero with at most 2 decimals.');
+      this.error.set(decimalsHint(this.account()?.currency));
       return;
     }
     this.funding.set(true);

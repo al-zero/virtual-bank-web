@@ -1,4 +1,4 @@
-import { dayLabel, extractToken, formatMoney, formatMsisdn, groupAccountNumber, initials, isValidAccountNumber, normalizeMsisdn, parseAmount } from './format';
+import { convertAmount, dayLabel, extractToken, formatMoney, formatMsisdn, formatRate, groupAccountNumber, initials, isValidAccountNumber, normalizeMsisdn, parseAmount } from './format';
 
 describe('format', () => {
   it('formats USD with a symbol and ZWG with its code', () => {
@@ -17,6 +17,28 @@ describe('format', () => {
     expect(parseAmount('1.234')).toBeNull();
     expect(parseAmount('-5')).toBeNull();
     expect(parseAmount('abc')).toBeNull();
+  });
+
+  it('shows yen without decimals and tells yen and yuan apart', () => {
+    expect(formatMoney(1500, 'JPY')).toBe('¥1,500');
+    expect(formatMoney(1500, 'CNY')).toBe('CN¥1,500.00');
+    expect(formatMoney(1500, 'GBP')).toBe('£1,500.00');
+    expect(formatMoney(1500, 'ZAR')).toMatch(/^R\s?1,500\.00$/);
+    expect(formatMoney(1500, 'RUB')).toMatch(/^₽\s?1,500\.00$/);
+  });
+
+  it('accepts whole amounts only in yen', () => {
+    expect(parseAmount('1500', 'JPY')).toBe(1500);
+    expect(parseAmount('1500.00', 'JPY')).toBe(1500);
+    expect(parseAmount('1500.5', 'JPY')).toBeNull();
+    expect(parseAmount('1500.5', 'CNY')).toBe(1500.5);
+  });
+
+  it('estimates a conversion to the cent, or the whole yen', () => {
+    expect(convertAmount(100, 0.2723, 'USD')).toBe(27.23);
+    expect(convertAmount(9.99, 161.649079, 'JPY')).toBe(1614);
+    expect(formatRate(0.00618624)).toBe('0.006186');
+    expect(formatRate(3.6725)).toBe('3.6725');
   });
 
   it('checks the Luhn digit like the API', () => {

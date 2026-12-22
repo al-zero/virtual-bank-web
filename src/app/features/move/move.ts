@@ -7,7 +7,7 @@ import { errorText, toApiError } from '../../core/api-error';
 import { AuthService } from '../../core/auth.service';
 import { BankService } from '../../core/bank.service';
 import { AccountDetails, Move, Rail } from '../../core/models';
-import { AccountNumberPipe, MoneyPipe, formatMoney, formatMsisdn, normalizeMsisdn, parseAmount } from '../../shared/format';
+import { AccountNumberPipe, MoneyPipe, formatMoney, formatMsisdn, normalizeMsisdn, parseAmount, decimalsHint } from '../../shared/format';
 import { Icon } from '../../shared/icon';
 
 type Step = 'details' | 'review' | 'done';
@@ -283,7 +283,7 @@ export class MoveMoney {
   );
   protected readonly fromRail = computed(() => this.sources().find((r) => r.code === this.from()) ?? null);
   protected readonly toRail = computed(() => this.targets().find((r) => r.code === this.to()) ?? null);
-  protected readonly amount = computed(() => parseAmount(this.amountText()));
+  protected readonly amount = computed(() => parseAmount(this.amountText(), this.currency()));
   protected readonly payerProblem = computed(() => {
     const p = this.payer().trim();
     return p && !normalizeMsisdn(p) ? 'Enter a Zimbabwe mobile number.' : null;
@@ -299,7 +299,7 @@ export class MoveMoney {
   protected readonly amountProblem = computed(() => {
     if (!this.amountText().trim()) return null;
     const a = this.amount();
-    if (a === null) return 'Enter an amount with at most 2 decimals.';
+    if (a === null) return decimalsHint(this.currency());
     const d = this.details();
     if (!d) return null;
     if (a < 1) return `The least you can move is ${formatMoney(1, d.currency)}.`;

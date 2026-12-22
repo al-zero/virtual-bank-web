@@ -7,7 +7,17 @@ import { AccountCard } from '../../shared/account-card';
 import { Icon } from '../../shared/icon';
 import { ToastService } from '../../shared/toast';
 
-const CURRENCY_NAMES: Record<string, string> = { USD: 'US Dollar', ZWG: 'Zimbabwe Gold' };
+const CURRENCY_NAMES: Record<string, string> = {
+  USD: 'US Dollar',
+  ZWG: 'Zimbabwe Gold',
+  AED: 'UAE Dirham',
+  ZAR: 'South African Rand',
+  GBP: 'British Pound',
+  SAR: 'Saudi Riyal',
+  CNY: 'Chinese Yuan',
+  JPY: 'Japanese Yen',
+  RUB: 'Russian Rouble',
+};
 
 @Component({
   selector: 'vb-accounts',

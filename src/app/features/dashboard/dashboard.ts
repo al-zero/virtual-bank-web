@@ -70,6 +70,8 @@ import { TransactionList } from '../../shared/transaction-list';
         <a routerLink="/withdraw" [queryParams]="selected() ? { account: selected() } : {}" class="action">
           <span class="action-icon"><vb-icon name="up" [size]="20" /></span>Withdraw</a>
         <a routerLink="/move" class="action"><span class="action-icon"><vb-icon name="swap" [size]="20" /></span>Move money</a>
+        <a routerLink="/convert" [queryParams]="selected() ? { from: selected() } : {}" class="action">
+          <span class="action-icon"><vb-icon name="refresh" [size]="20" /></span>Convert</a>
       </section>
 
       <div class="grid">

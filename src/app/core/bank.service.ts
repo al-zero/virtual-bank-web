@@ -5,6 +5,8 @@ import {
   API,
   Account,
   AccountDetails,
+  FxConversion,
+  FxRate,
   Rail,
   RailAccount,
   Recipient,
@@ -106,6 +108,21 @@ export class BankService {
   /** Finishes an approved top-up; safe to repeat. Returns the current state. */
   captureTopUp(id: string): Observable<TopUp> {
     return this.http.post<TopUp>(`${API}/topups/${encodeURIComponent(id)}/capture`, {});
+  }
+
+  /** Today's conversion rate, for display. A quote fixes the rate used. */
+  fxRate(from: string, to: string): Observable<FxRate> {
+    return this.http.get<FxRate>(`${API}/fx/rates`, { params: new HttpParams().set('from', from).set('to', to) });
+  }
+
+  /** Fixes a rate for converting `amount` between two of the user's accounts. Nothing moves yet. */
+  fxQuote(body: { fromAccountNumber: string; toAccountNumber: string; amount: number }): Observable<FxConversion> {
+    return this.http.post<FxConversion>(`${API}/fx/quotes`, body);
+  }
+
+  /** Converts at a quoted rate. Sending the same quote again returns the same conversion. */
+  fxConvert(quoteId: string, pin: string): Observable<FxConversion> {
+    return this.http.post<FxConversion>(`${API}/fx/conversions`, { quoteId, pin });
   }
 
   setPin(password: string, pin: string) {

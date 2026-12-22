@@ -6,7 +6,7 @@ import { switchMap } from 'rxjs/operators';
 import { errorText } from '../../core/api-error';
 import { BankService } from '../../core/bank.service';
 import { Rail, TopUp } from '../../core/models';
-import { AccountNumberPipe, MoneyPipe, formatMsisdn, normalizeMsisdn, parseAmount } from '../../shared/format';
+import { AccountNumberPipe, MoneyPipe, formatMsisdn, normalizeMsisdn, parseAmount, decimalsHint, quickAmounts } from '../../shared/format';
 import { AuthService } from '../../core/auth.service';
 import { Icon } from '../../shared/icon';
 import { ToastService, copyText } from '../../shared/toast';
@@ -27,7 +27,7 @@ type Step = 'details' | 'waiting' | 'done';
       <div class="page-head">
         <div>
           <h1>Add money</h1>
-          <p class="muted">Top up from PayPal. You'll come straight back here after paying.</p>
+          <p class="muted">Top up from a card or wallet. You'll come straight back here after paying.</p>
         </div>
       </div>
 
@@ -57,14 +57,14 @@ type Step = 'details' | 'waiting' | 'done';
                 <span class="error-text">{{ e }}</span>
               } @else if (!methods().length) {
                 <div class="alert alert-warning"><vb-icon name="info" [size]="18" />
-                  <span class="grow">No payment method takes {{ currency() }} yet. PayPal works with your USD account.</span></div>
+                  <span class="grow">No payment method takes {{ currency() }} right now. You can add another currency and convert it.</span></div>
               } @else {
                 @for (r of methods(); track r.code) {
                   <label class="method" [class.on]="rail() === r.code">
                     <input type="radio" name="rail" [value]="r.code" [ngModel]="rail()" (ngModelChange)="rail.set($event)" />
-                    <span class="method-icon" [class.paypal]="r.code === 'PAYPAL'" [class.ecocash]="r.code === 'ECOCASH'">{{ r.code === 'PAYPAL' ? 'P' : r.code === 'ECOCASH' ? 'EC' : '★' }}</span>
+                    <span class="method-icon" [class.paypal]="r.code === 'PAYPAL'" [class.ecocash]="r.code === 'ECOCASH'" [class.ziina]="r.code === 'ZIINA'" [class.stripe]="r.code === 'STRIPE'">{{ r.code === 'PAYPAL' ? 'P' : r.code === 'ECOCASH' ? 'EC' : r.code === 'ZIINA' ? 'Z' : r.code === 'STRIPE' ? 'S' : '★' }}</span>
                     <span class="grow">
-                      <b>{{ r.name }}</b>
+                      <b>{{ r.code === 'STRIPE' ? 'Card (Stripe)' : r.name }}</b>
                       <span class="subtle block">{{ r.simulated ? 'Development only · no real money' : r.payInMethod === 'PHONE' ? 'Approve with your PIN on your phone' : 'Pay on ' + r.name + ', then come back' }}</span>
                     </span>
                     @if (r.simulated) { <span class="badge badge-warning">Test</span> }
@@ -90,7 +90,7 @@ type Step = 'details' | 'waiting' | 'done';
                   [ngModel]="amountText()" (ngModelChange)="amountText.set($event)" />
               </div>
               <div class="chips">
-                @for (q of quick; track q) {
+                @for (q of quick(); track q) {
                   <button type="button" class="chip" (click)="amountText.set(q.toString())">{{ q }}</button>
                 }
               </div>
@@ -189,6 +189,8 @@ type Step = 'details' | 'waiting' | 'done';
       background: var(--surface-3); color: var(--text-2); }
     .method-icon.paypal { background: #003087; color: #fff; font-style: italic; }
     .method-icon.ecocash { background: #0a4fa0; color: #fff; font-size: .8125rem; }
+    .method-icon.ziina { background: #5b3fd9; color: #fff; }
+    .method-icon.stripe { background: #635bff; color: #fff; }
     .block { display: block; }
     .amount { position: relative; }
     .amount .ccy { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-weight: 700; color: var(--text-3); }
@@ -197,7 +199,7 @@ type Step = 'details' | 'waiting' | 'done';
     .chip { border: 1px solid var(--border); background: var(--surface); color: var(--text); border-radius: 999px; padding: 6px 14px;
       font-weight: 600; cursor: pointer; }
     .chip:hover { border-color: var(--primary); }
-    .center { text-align: center; justify-items: center; }
+    .center { text-align: center; justify-items: center; align-items: center; }
     .summary { display: grid; justify-items: center; gap: 4px; text-align: center; padding: 8px 0 4px; }
     .sum { font-size: 2.5rem; font-weight: 800; letter-spacing: -0.04em; line-height: 1.1; }
     .sum-sm { font-size: 1.5rem; font-weight: 800; }
@@ -226,7 +228,7 @@ export class AddMoney {
   /** ?topup=<id>: back from the provider; show how it went. */
   readonly topUpParam = input<string>(undefined, { alias: 'topup' });
 
-  protected readonly quick = [10, 20, 50, 100];
+  protected readonly quick = computed(() => quickAmounts(this.currency()));
   protected readonly step = signal<Step>('details');
   protected readonly account = signal('');
   protected readonly rail = signal('');
@@ -251,11 +253,11 @@ export class AddMoney {
     this.rails().filter((r) => r.canPayIn && r.currencies.includes(this.currency())),
   );
   protected readonly selectedRail = computed(() => this.methods().find((r) => r.code === this.rail()) ?? null);
-  protected readonly amount = computed(() => parseAmount(this.amountText()));
+  protected readonly amount = computed(() => parseAmount(this.amountText(), this.currency()));
   protected readonly amountProblem = computed(() => {
     if (!this.amountText().trim()) return null;
     const a = this.amount();
-    if (a === null) return 'Enter an amount with at most 2 decimals.';
+    if (a === null) return decimalsHint(this.currency());
     if (a < 1) return `The least you can add is 1.00 ${this.currency()}.`;
     return null;
   });
